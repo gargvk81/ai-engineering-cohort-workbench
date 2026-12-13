@@ -12,9 +12,30 @@
       <div>
         <div class="eyebrow">Codebasics Live AI Engineering Bootcamp — Modular Workbench</div>
         <h1>From Raw Model SDKs &rarr; LangChain &rarr; LangGraph &rarr; MCP</h1>
-        <p class="subtitle">Select any cohort module below. Add future sessions by dropping a new file in <code>chapters/</code>.</p>
+        <p class="subtitle">Switch modules from the Chapters menu. Add future sessions by dropping a new file in <code>chapters/</code>.</p>
       </div>
       <div class="header-actions">
+        <div class="chapter-menu-wrap">
+          <button
+            id="chapter-menu-btn"
+            class="chapter-menu-btn"
+            type="button"
+            popovertarget="chapter-menu"
+            aria-controls="chapter-menu"
+            aria-expanded="false"
+          >
+            <span class="menu-icon" aria-hidden="true">&#9776;</span>
+            <span class="menu-btn-label" id="active-chapter-label">Chapters</span>
+            <span class="menu-caret" aria-hidden="true">&#9662;</span>
+          </button>
+          <nav id="chapter-menu" popover="auto" class="chapter-menu" aria-label="Cohort chapters">
+            <div class="chapter-menu-header">
+              <span>Cohort Modules</span>
+              <span class="chapter-menu-count" id="chapter-menu-count"></span>
+            </div>
+            <div class="chapter-menu-list" id="chapter-bar"></div>
+          </nav>
+        </div>
         <div class="version-switch" aria-label="Schema version toggle">
           <button class="ver-btn active" id="ver-btn-1" onclick="setVersion(1)">v1: 1 Param (city)</button>
           <button class="ver-btn" id="ver-btn-2" onclick="setVersion(2)">v2: 2 Params (city + unit)</button>
@@ -22,9 +43,6 @@
         <button class="toggle-btn" onclick="toggleComments()">Toggle Comments</button>
       </div>
     </header>
-
-    <!-- Dynamic Top Chapter Bar -->
-    <nav class="chapter-bar" id="chapter-bar"></nav>
 
     <!-- Dynamic Active Chapter Container -->
     <main id="chapter-viewport"></main>

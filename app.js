@@ -1,17 +1,44 @@
 let currentVersion = 1;
 let activeChapterIndex = 0;
 
+function ensurePopoverSupport() {
+  if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+    const polyfill = document.createElement("script");
+    polyfill.src = "https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js";
+    document.head.appendChild(polyfill);
+  }
+}
+
+function updateActiveChapterLabel(chapters, index) {
+  const label = document.getElementById("active-chapter-label");
+  if (!label) return;
+  const active = chapters[index];
+  label.textContent = active ? `Chapters: ${active.title}` : "Chapters";
+}
+
 function initWorkbench() {
+  ensurePopoverSupport();
+
   const chapters = window.COHORT_CHAPTERS || [];
   const bar = document.getElementById("chapter-bar");
   const viewport = document.getElementById("chapter-viewport");
+  const countEl = document.getElementById("chapter-menu-count");
+  const menu = document.getElementById("chapter-menu");
+  const menuBtn = document.getElementById("chapter-menu-btn");
 
   bar.innerHTML = "";
   viewport.innerHTML = "";
 
+  if (countEl) {
+    countEl.textContent = `${chapters.length} ${chapters.length === 1 ? "module" : "modules"}`;
+  }
+
   chapters.forEach((chap, idx) => {
+    const isDefault = idx === chapters.length - 1;
     const btn = document.createElement("button");
-    btn.className = "chap-btn" + (idx === chapters.length - 1 ? " active" : "");
+    btn.type = "button";
+    btn.className = "chap-btn" + (isDefault ? " active" : "");
+    if (isDefault) btn.setAttribute("aria-current", "page");
     btn.onclick = () => selectChapter(idx);
     btn.innerHTML = `
       <span class="chap-week">${chap.weekLabel}</span>
@@ -21,24 +48,44 @@ function initWorkbench() {
     bar.appendChild(btn);
 
     const section = document.createElement("section");
-    section.className = "chapter-panel" + (idx === chapters.length - 1 ? "" : " hidden");
+    section.className = "chapter-panel" + (isDefault ? "" : " hidden");
     section.id = `chap-${idx}`;
     section.innerHTML = chap.html;
     viewport.appendChild(section);
   });
 
+  if (menu && menuBtn) {
+    menu.addEventListener("toggle", (event) => {
+      menuBtn.setAttribute("aria-expanded", String(event.newState === "open"));
+    });
+  }
+
   activeChapterIndex = Math.max(0, chapters.length - 1);
+  updateActiveChapterLabel(chapters, activeChapterIndex);
   applyVersionVisibility();
 }
 
 function selectChapter(index) {
+  const chapters = window.COHORT_CHAPTERS || [];
   activeChapterIndex = index;
   document.querySelectorAll(".chap-btn").forEach((btn, i) => {
-    btn.classList.toggle("active", i === index);
+    const isActive = i === index;
+    btn.classList.toggle("active", isActive);
+    if (isActive) {
+      btn.setAttribute("aria-current", "page");
+    } else {
+      btn.removeAttribute("aria-current");
+    }
   });
   document.querySelectorAll(".chapter-panel").forEach((panel, i) => {
     panel.classList.toggle("hidden", i !== index);
   });
+  updateActiveChapterLabel(chapters, index);
+
+  const menu = document.getElementById("chapter-menu");
+  if (menu && typeof menu.hidePopover === "function" && menu.matches(":popover-open")) {
+    menu.hidePopover();
+  }
 }
 
 function goToMcpStep(index) {
