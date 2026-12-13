@@ -1289,7 +1289,7 @@ print(asyncio.run(run_react_agent(<span class="str">"Rank Tokyo, Mumbai, and Chi
         <!-- SUB-STEP 7: Collapsible Deep-Dive FAQ -->
         <div class="mcp-stage hidden" id="mcp-stage-6">
           <div class="faq-header-row">
-            <p class="lead">Click any question below to reveal what happens in memory and over the wire with <code>client.get_tools()</code>, <code>StructuredTool</code>, <code>@tool</code>, and <code>@mcp.tool()</code>:</p>
+            <p class="lead">Click any question below to reveal deep-dive answers on <code>client.get_tools()</code>, <code>@tool</code> vs. <code>@mcp.tool()</code>, the Java AI/MCP stack, <strong>MCP Inspector</strong>, and why <strong>Resources &amp; Prompts</strong> exist:</p>
             <button
               type="button"
               class="faq-toggle-all-btn"
@@ -1411,6 +1411,159 @@ observation = <span class="kw">await</span> tool_obj.ainvoke(call[<span class="s
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            </details>
+
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q5</span>
+                <span>Is everything we built in Python doable in Java? Does LangChain have a Java library?</span>
+              </summary>
+              <div class="faq-answer">
+                <p><strong>Yes—100% of this stack exists in Java today</strong>, and because MCP runs over HTTP JSON-RPC, Java and Python services interoperate directly:</p>
+                <ul>
+                  <li><strong>LangChain in Java:</strong> LangChain Inc. officially maintains Python (<code>langchain</code>) and TypeScript/JS (<code>@langchain/core</code>). In Java, the community-standard equivalents are <strong>LangChain4j</strong> (<code>dev.langchain4j</code>, works in plain Java, Quarkus, and Spring Boot) and <strong>Spring AI</strong> (<code>org.springframework.ai</code>).</li>
+                  <li><strong>Polyglot Enterprise Pattern:</strong> Keep existing Spring Boot microservices in Java and expose their actions via Spring AI's MCP Server starter—then consume that HTTP endpoint from Python LangGraph agents, Java LangChain4j agents, Claude Connectors, or Cursor interchangeably.</li>
+                </ul>
+
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Workbench Layer</th>
+                      <th>Python Stack</th>
+                      <th>Java Equivalent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>1. Raw Provider SDKs</strong></td>
+                      <td><code>openai</code>, <code>google-genai</code>, <code>groq</code></td>
+                      <td>Official <code>openai-java</code>, <code>google-genai</code> (Java), and OpenAI-compatible client for Groq</td>
+                    </tr>
+                    <tr>
+                      <td><strong>2. Unified <code>@tool</code> &amp; Binding</strong></td>
+                      <td>LangChain <code>@tool</code> + <code>.bind_tools()</code></td>
+                      <td><strong>LangChain4j</strong> <code>@Tool</code> + <code>AiServices</code> <em>(or <strong>Spring AI</strong> <code>@Tool</code> + <code>ChatClient</code>)</em> via reflection + Jackson</td>
+                    </tr>
+                    <tr>
+                      <td><strong>3. RAG &amp; Qdrant</strong></td>
+                      <td>LangChain LCEL + <code>qdrant-client</code></td>
+                      <td><strong>LangChain4j</strong> <code>EmbeddingStoreContentRetriever</code> + <code>langchain4j-qdrant</code> / <code>io.qdrant:client</code></td>
+                    </tr>
+                    <tr>
+                      <td><strong>4. Graph State Machines</strong></td>
+                      <td><strong>LangGraph</strong> (<code>StateGraph</code>)</td>
+                      <td><strong>LangGraph4j</strong> (<code>org.bsc.langgraph4j</code>): <code>StateGraph&lt;AgentState&gt;</code>, <code>addConditionalEdges</code>, JDBC checkpoints</td>
+                    </tr>
+                    <tr>
+                      <td><strong>5. HTTP MCP Server</strong></td>
+                      <td><code>FastMCP</code> (<code>@mcp.tool()</code>)</td>
+                      <td><strong>Official Java MCP SDK</strong> (<code>io.modelcontextprotocol.sdk:mcp</code>) + <strong>Spring AI MCP Server Starter</strong></td>
+                    </tr>
+                    <tr>
+                      <td><strong>6. HTTP MCP Client</strong></td>
+                      <td><code>MultiServerMCPClient.get_tools()</code></td>
+                      <td><strong>LangChain4j MCP</strong> (<code>langchain4j-mcp</code>): <code>DefaultMcpClient</code> + <code>McpToolProvider</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="code-wrapper" style="margin-bottom: 0;">
+                  <div class="code-header"><span>LangChain4jMcpExample.java — Java Equivalent of MultiServerMCPClient</span><span>Java + MCP</span></div>
+                  <pre>McpClient mcpClient = <span class="kw">new</span> DefaultMcpClient.Builder()
+    .transport(<span class="kw">new</span> HttpMcpTransport.Builder().sseUrl(<span class="str">"http://localhost:8000/mcp"</span>).build())
+    .build();
+
+McpToolProvider toolProvider = McpToolProvider.builder()
+    .mcpClients(List.of(mcpClient))
+    .build();
+
+WeatherAssistant agent = AiServices.builder(WeatherAssistant.<span class="kw">class</span>)
+    .chatLanguageModel(chatModel) <span class="cmt">// OpenAI, Gemini, Bedrock, etc.</span>
+    .toolProvider(toolProvider)   <span class="cmt">// Dynamically discovers &amp; invokes tools over MCP!</span>
+    .build();</pre>
+                </div>
+              </div>
+            </details>
+
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q6</span>
+                <span>What is MCP Inspector, and how does it help debug an MCP server?</span>
+              </summary>
+              <div class="faq-answer">
+                <p><strong>MCP Inspector</strong> (<code>@modelcontextprotocol/inspector</code>) is the official interactive browser dashboard for testing MCP servers—think of it as <strong>"Postman / Swagger UI for MCP."</strong> It lets you test your server in isolation <em>without</em> an LLM, model API keys, Claude Desktop, or agent code:</p>
+                <ul>
+                  <li><strong>Interactive Tabs for Every Primitive:</strong> Renders auto-generated forms from your JSON <code>inputSchema</code> to execute <strong>Tools</strong> (<code>tools/call</code>), browse <strong>Resources</strong> (<code>weather://cities</code>), preview <strong>Prompts</strong> (<code>compare_walk_prompt</code>), and inspect live <strong>JSON-RPC 2.0 wire logs</strong>.</li>
+                  <li><strong>Architecture:</strong> Spins up a local React Web UI (typically <code>http://localhost:6274</code>) paired with a lightweight local MCP Proxy (<code>localhost:6277</code>) that bridges browser requests to <code>Streamable HTTP</code>, <code>SSE</code>, or <code>stdio</code> servers.</li>
+                  <li><strong>Isolates Server Bugs vs. LLM Prompt Bugs:</strong> If a tool works cleanly in MCP Inspector, your server contract is solid and any failure is on the LLM/prompt side; if the schema or call fails in MCP Inspector, fix the server's <code>@mcp.tool()</code> definition first.</li>
+                </ul>
+
+                <div class="code-wrapper" style="margin-bottom: 0;">
+                  <div class="code-header"><span>Testing weather_mcp_server.py with MCP Inspector</span><span>CLI Commands</span></div>
+                  <pre><span class="cmt"># Option A: Inspect your running Streamable HTTP server (http://localhost:8000/mcp)</span>
+python weather_mcp_server.py          <span class="cmt"># Terminal 1</span>
+npx @modelcontextprotocol/inspector   <span class="cmt"># Terminal 2 -> choose "Streamable HTTP" &amp; http://localhost:8000/mcp</span>
+
+<span class="cmt"># Option B: FastMCP's built-in dev shortcut (stdio)</span>
+mcp dev weather_mcp_server.py</pre>
+                </div>
+              </div>
+            </details>
+
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q7</span>
+                <span>What is the use of MCP Resources (<code>@mcp.resource</code>) and Prompts (<code>@mcp.prompt</code>)—why do we need them when we already have Tools?</span>
+              </summary>
+              <div class="faq-answer">
+                <p>At first glance it feels like everything could just be a <code>@mcp.tool()</code> returning text—but MCP separates the 3 primitives by <strong>who controls the trigger</strong>, <strong>token/latency cost</strong>, and <strong>host UI behavior</strong>:</p>
+
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Primitive</th>
+                      <th>Who Triggers It?</th>
+                      <th>REST / UI Analogy</th>
+                      <th>Side Effects?</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Tools</strong> (<code>@mcp.tool</code>)</td>
+                      <td><strong>Model-controlled</strong> <em>(LLM decides mid-loop)</em></td>
+                      <td><code>POST</code> / RPC function call</td>
+                      <td>Yes (queries APIs, mutates state)</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Resources</strong> (<code>@mcp.resource</code>)</td>
+                      <td><strong>App / User-controlled</strong> <em>(attached up front)</em></td>
+                      <td><code>GET</code> / URI (<code>db://schema</code>) + <code>@</code>-mentions</td>
+                      <td><strong>Never</strong> (strictly read-only data)</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Prompts</strong> (<code>@mcp.prompt</code>)</td>
+                      <td><strong>User-controlled</strong> <em>(picked from menu)</em></td>
+                      <td><code>/slash-commands</code> &amp; team runbooks</td>
+                      <td>No (returns templated messages)</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <ul>
+                  <li><strong>Why Resources beat Tools for reference data:</strong>
+                    <ol>
+                      <li><em>Saves an entire LLM round-trip:</em> Attaching <code>weather://cities</code> or <code>db://schema/orders</code> into Turn 1 avoids paying for Turn 1 ("call <code>get_schema()</code>") + Turn 2 ("now write the query").</li>
+                      <li><em>Prevents <code>bind_tools()</code> token bloat:</em> Every tool schema is sent to the LLM on every turn (accuracy drops past ~20–30 tools). Hundreds of files, logs, or schemas can live as passive Resource URIs without cluttering the LLM's tool list, plus clients can subscribe to live updates (<code>resources/subscribe</code>).</li>
+                    </ol>
+                  </li>
+                  <li><strong>Why Prompts belong on the MCP server:</strong>
+                    <ol>
+                      <li><em>Domain experts bundle runbooks with their tools:</em> The team shipping a Datadog or Postgres MCP server knows the exact instructions and resource attachments needed for workflows like <code>/triage_outage</code> or <code>/compare_walk_prompt</code>.</li>
+                      <li><em>Auto-populates <code>/slash-commands</code> in Claude &amp; IDEs:</em> Hosts expose <code>@mcp.prompt()</code> templates directly in their <code>/</code> command picker—and updating a prompt on the server upgrades every client instantly.</li>
+                    </ol>
+                  </li>
+                </ul>
               </div>
             </details>
           </div>
