@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Engineering Cohort Workbench — Raw SDKs, LangChain, LangGraph &amp; MCP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">Codebasics Live AI Engineering Bootcamp — Modular Workbench</div>
+        <h1>From Raw Model SDKs &rarr; LangChain &rarr; LangGraph &rarr; MCP</h1>
+        <p class="subtitle">Select any cohort module below. Add future sessions by dropping a new file in <code>chapters/</code>.</p>
+      </div>
+      <div class="header-actions">
+        <div class="version-switch" aria-label="Schema version toggle">
+          <button class="ver-btn active" id="ver-btn-1" onclick="setVersion(1)">v1: 1 Param (city)</button>
+          <button class="ver-btn" id="ver-btn-2" onclick="setVersion(2)">v2: 2 Params (city + unit)</button>
+        </div>
+        <button class="toggle-btn" onclick="toggleComments()">Toggle Comments</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Top Chapter Bar -->
+    <nav class="chapter-bar" id="chapter-bar"></nav>
+
+    <!-- Dynamic Active Chapter Container -->
+    <main id="chapter-viewport"></main>
+  </div>
+
+  <!-- Registry + Modular Chapter Files (Add new chapters here!) -->
+  <script src="chapters/registry.js"></script>
+  <script src="chapters/week1_rag.js"></script>
+  <script src="chapters/week4_sdks_langchain.js"></script>
+  <script src="chapters/week4_langgraph.js"></script>
+  <script src="chapters/week7_mcp.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
