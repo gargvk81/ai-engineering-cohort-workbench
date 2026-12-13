@@ -20,7 +20,11 @@ ai-engineering-cohort-workbench/
 │   ├── week4_langgraph.js          # Week 4 (Session 7): LangGraph StateGraph & ToolNode
 │   └── week7_mcp.js                # Week 7 (Session 12): Streamable HTTP MCP, JSON-RPC wire & Claude Connectors
 ├── python_examples/
-│   ├── requirements.txt            # Python dependencies for server & ReAct agents
+│   ├── requirements.txt            # Python dependencies for server, LangChain & raw SDK agents
+│   ├── weather_tool.py             # Shared weather service client module (fetch_weather + @tool)
+│   ├── raw_groq_no_mcp.py          # Raw Groq SDK ReAct loop importing weather_tool (No MCP)
+│   ├── raw_gemini_no_mcp.py        # Raw Google GenAI SDK ReAct loop importing weather_tool (No MCP)
+│   ├── raw_openai_no_mcp.py        # Raw OpenAI SDK ReAct loop importing weather_tool (No MCP)
 │   ├── weather_mcp_server.py       # Standalone FastMCP Streamable HTTP server (:8000)
 │   ├── react_loop_http_mcp.py      # Explicit while True ReAct loop (Groq / Gemini / OpenAI)
 │   └── langgraph_mcp_react.py      # LangGraph StateGraph + ToolNode wired to HTTP MCP
