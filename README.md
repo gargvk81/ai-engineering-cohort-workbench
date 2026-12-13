@@ -1,5 +1,9 @@
 # AI Engineering Cohort Workbench
 
+> **Live Interactive Workbench:** **[https://gargvk81.github.io/ai-engineering-cohort-workbench/](https://gargvk81.github.io/ai-engineering-cohort-workbench/)**
+>
+> Open the live link above directly in any browser to browse the interactive modules (served from [`index.html`](index.html) via GitHub Pages). You can also open `index.html` locally—see [Quick Start](#quick-start) below.
+
 Interactive, modular reference guide and runnable Python examples aligned with the **Codebasics Live AI Engineering Bootcamp** curriculum—progressing from **Raw Model SDKs** -> **LangChain** -> **LangGraph** -> **Model Context Protocol (MCP) over Streamable HTTP**.
 
 ## Repository Structure
@@ -27,7 +31,8 @@ ai-engineering-cohort-workbench/
 ## Quick Start
 
 ### 1. Open the Interactive Workbench
-Open `index.html` directly in any browser (no build step required), or serve locally:
+- **Online (GitHub Pages):** Visit **[https://gargvk81.github.io/ai-engineering-cohort-workbench/](https://gargvk81.github.io/ai-engineering-cohort-workbench/)** (automatically serves `index.html` from `main`).
+- **Local:** Open `index.html` directly in any browser (no build step required), or serve locally and visit `http://localhost:3000`:
 ```bash
 python -m http.server 3000
 ```
