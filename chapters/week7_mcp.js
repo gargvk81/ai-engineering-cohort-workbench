@@ -243,6 +243,10 @@
             <span class="sub-step-num">6. Architecture</span>
             <span class="sub-step-title">Before vs. After Diagrams</span>
           </button>
+          <button class="sub-step-btn" onclick="goToMcpStep(6)">
+            <span class="sub-step-num">7. FAQ</span>
+            <span class="sub-step-title">Under-the-Hood Q&amp;A</span>
+          </button>
         </div>
 
         <!-- SUB-STEP 1: Shared weather_tool.py -->
@@ -1280,6 +1284,136 @@ print(asyncio.run(run_react_agent(<span class="str">"Rank Tokyo, Mumbai, and Chi
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- SUB-STEP 7: Collapsible Deep-Dive FAQ -->
+        <div class="mcp-stage hidden" id="mcp-stage-6">
+          <div class="faq-header-row">
+            <p class="lead">Click any question below to reveal what happens in memory and over the wire with <code>client.get_tools()</code>, <code>StructuredTool</code>, <code>@tool</code>, and <code>@mcp.tool()</code>:</p>
+            <button
+              type="button"
+              class="faq-toggle-all-btn"
+              commandfor="mcp-faq-accordion"
+              command="--toggle-all"
+              aria-expanded="false"
+            >
+              <span class="expand">Expand all</span>
+              <span class="collapse">Collapse all</span>
+            </button>
+          </div>
+
+          <div class="faq-accordion" id="mcp-faq-accordion" aria-label="MCP and Tool Decorators Frequently Asked Questions">
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q1</span>
+                <span>What does <code>await client.get_tools()</code> actually return—raw JSON, or live in-memory objects holding a reference to the MCP client?</span>
+              </summary>
+              <div class="faq-answer">
+                <p>It does <strong>not</strong> return raw JSON! Under the hood, <code>MultiServerMCPClient.get_tools()</code> (from <code>langchain_mcp_adapters</code>) decodes the JSON-RPC response and returns a Python list of live, callable <strong>in-memory proxy objects</strong> (<code>list[StructuredTool]</code>):</p>
+                <ol>
+                  <li><strong>Fetches JSON metadata over HTTP:</strong> Sends JSON-RPC <code>initialize</code> and <code>tools/list</code> to <code>http://localhost:8000/mcp</code> and receives the raw JSON descriptors (<code>name</code>, <code>description</code>, <code>inputSchema</code>).</li>
+                  <li><strong>Wraps each descriptor in a <code>StructuredTool</code>:</strong> Calls <code>convert_mcp_tool_to_langchain_tool(...)</code> to construct an in-memory <code>langchain_core.tools.StructuredTool</code> containing:
+                    <ul>
+                      <li><code>name</code> &amp; <code>description</code> copied from the MCP server's JSON payload.</li>
+                      <li><code>args_schema</code> populated directly from MCP's JSON <code>inputSchema</code> (which <code>llm.bind_tools(tools)</code> later reads to format schemas for Groq, Gemini, or OpenAI).</li>
+                      <li><code>coroutine</code>: an <strong>async closure</strong> that captures the MCP client transport / session reference!</li>
+                    </ul>
+                  </li>
+                  <li><strong>Contrast with the raw <code>mcp</code> SDK:</strong> Calling <code>(await session.list_tools()).tools</code> on a raw MCP <code>ClientSession</code> returns passive Pydantic metadata models (<code>mcp.types.Tool</code>—pure metadata, <em>not</em> callable), so with Raw SDKs you call <code>await session.call_tool(name, args)</code> explicitly. <code>client.get_tools()</code> combines both the metadata and the <code>session.call_tool</code> RPC closure into a single callable proxy object.</li>
+                </ol>
+              </div>
+            </details>
+
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q2</span>
+                <span>What is the exact type of <code>tools_by_name[call["name"]]</code> in <code>await tools_by_name[call["name"]].ainvoke(call["args"])</code>, and what happens when <code>.ainvoke()</code> runs?</span>
+              </summary>
+              <div class="faq-answer">
+                <div class="code-wrapper">
+                  <div class="code-header"><span>Remote Proxy Invocation in LangChain</span><span>In-Memory Type &amp; Wire Trace</span></div>
+                  <pre>tools = <span class="kw">await</span> client.get_tools()               <span class="cmt"># -> list[langchain_core.tools.StructuredTool]</span>
+tools_by_name = {t.name: t <span class="kw">for</span> t <span class="kw">in</span> tools}      <span class="cmt"># -> dict[str, StructuredTool]</span>
+
+tool_obj = tools_by_name[call[<span class="str">"name"</span>]]         <span class="cmt"># Exact type: StructuredTool (subclass of BaseTool &amp; Runnable)</span>
+observation = <span class="kw">await</span> tool_obj.ainvoke(call[<span class="str">"args"</span>])</pre>
+                </div>
+                <p>When <code>await tool_obj.ainvoke(call["args"])</code> executes:</p>
+                <ol>
+                  <li>LangChain validates/forwards <code>call["args"]</code> (e.g., <code>{"city": "Tokyo", "unit": "celsius"}</code>) into <code>tool_obj.coroutine</code>.</li>
+                  <li>That async closure uses the underlying MCP <code>ClientSession</code> / Streamable HTTP transport to send an HTTP <code>POST /mcp</code> request with JSON-RPC method <code>"tools/call"</code> to the remote MCP server.</li>
+                  <li>It awaits the HTTP JSON-RPC response (<code>CallToolResult</code>), extracts the <code>TextContent</code> / artifact payload, and returns the decoded observation to your ReAct loop (or LangGraph <code>ToolNode</code>).</li>
+                </ol>
+              </div>
+            </details>
+
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q3</span>
+                <span>What does LangChain's <code>@tool</code> decorator do to the Python method we annotate with it?</span>
+              </summary>
+              <div class="faq-answer">
+                <p><code>@tool</code> (<code>from langchain_core.tools import tool</code>) <strong>replaces your plain Python function</strong> with a <strong><code>StructuredTool</code> instance</strong> (<code>type(get_weather)</code> becomes <code>StructuredTool</code>, <em>not</em> <code>function</code>):</p>
+                <ul>
+                  <li><strong>Introspects signature &amp; docstring:</strong> Uses Python's <code>inspect.signature</code> and type hints (<code>city: str</code>, <code>Literal[...]</code>, default values) plus the docstring (which becomes <code>.description</code>).</li>
+                  <li><strong>Auto-generates a Pydantic schema (<code>.args_schema</code>):</strong> Builds the input validation model and JSON Schema so <code>llm.bind_tools([get_weather])</code> can translate it into Groq, Gemini, or OpenAI's provider-specific tool format.</li>
+                  <li><strong>Wraps the original function (<code>.func</code>):</strong> Keeps your raw Python function on <code>get_weather.func</code> (or <code>.coroutine</code> if <code>async def</code>) and exposes <code>.invoke({...})</code> / <code>.ainvoke({...})</code>.</li>
+                  <li><strong>Key architectural payoff:</strong> Both a <strong>local <code>@tool</code></strong> and a <strong>remote MCP tool from <code>client.get_tools()</code></strong> share the <strong>exact same <code>StructuredTool</code> Python type</strong>—which is why your ReAct dispatch loop and LangGraph's <code>ToolNode(tools)</code> work identically without changing a single line!</li>
+                </ul>
+              </div>
+            </details>
+
+            <details>
+              <summary>
+                <span class="faq-q-badge">Q4</span>
+                <span>What does FastMCP's <code>@mcp.tool()</code> do to the method, and how does it differ from LangChain's <code>@tool</code>?</span>
+              </summary>
+              <div class="faq-answer">
+                <p>Unlike LangChain's <code>@tool</code>, FastMCP's <code>@mcp.tool()</code> is a <strong>server-side registration decorator</strong>—it keeps your Python function as a normal callable function while registering its schema and handler inside the <code>FastMCP</code> server instance (<code>mcp._tool_manager</code>):</p>
+                <ul>
+                  <li><strong>Precomputes JSON Schema:</strong> Inspects the function's name, docstring, and Python type annotations via Pydantic (<code>FuncMetadata</code>) to build its MCP <code>inputSchema</code>.</li>
+                  <li><strong>Registers in <code>mcp._tool_manager</code>:</strong>
+                    <ul>
+                      <li>On JSON-RPC <strong><code>tools/list</code></strong>: FastMCP serializes every registered tool's <code>name</code>, <code>description</code>, and <code>inputSchema</code> over HTTP.</li>
+                      <li>On JSON-RPC <strong><code>tools/call</code></strong>: FastMCP looks up the tool by name in <code>_tool_manager</code>, validates incoming JSON <code>arguments</code> with Pydantic, executes your Python function, and wraps the return value into MCP <code>TextContent</code> JSON-RPC output.</li>
+                    </ul>
+                  </li>
+                  <li><strong>Returns the original Python function unchanged:</strong> Calling <code>get_weather("Tokyo")</code> directly inside server code still behaves like a regular Python function.</li>
+                </ul>
+
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mechanism</th>
+                      <th>What It Returns / Produces</th>
+                      <th>Where It Lives</th>
+                      <th>What Happens When Invoked</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong><code>@tool</code></strong> <em>(LangChain)</em></td>
+                      <td>Replaces <code>def fn</code> with a <strong><code>StructuredTool</code></strong> object</td>
+                      <td>In-process (Agent)</td>
+                      <td>Validates args with Pydantic &amp; calls local <code>fn(**args)</code> in memory</td>
+                    </tr>
+                    <tr>
+                      <td><strong><code>@mcp.tool()</code></strong> <em>(FastMCP)</em></td>
+                      <td>Registers <code>fn</code> + JSON Schema in <code>mcp._tool_manager</code>; returns plain <code>fn</code></td>
+                      <td>Remote <strong>MCP Server</strong></td>
+                      <td>Invoked by FastMCP router when HTTP <code>POST /mcp</code> (<code>tools/call</code>) arrives</td>
+                    </tr>
+                    <tr>
+                      <td><strong><code>await client.get_tools()</code></strong></td>
+                      <td><code>list[StructuredTool]</code>, each holding an async MCP RPC closure</td>
+                      <td>In-process (MCP Client)</td>
+                      <td><code>.ainvoke(args)</code> sends JSON-RPC <code>tools/call</code> over HTTP to FastMCP</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
         </div>
       </div>
     `,
