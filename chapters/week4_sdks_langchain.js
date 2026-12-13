@@ -9,7 +9,7 @@ window.COHORT_CHAPTERS.push({
         <span class="badge badge-problem">Week 4 • Session 6: Why LangChain Exists Before MCP</span>
       </div>
       <h2>Raw Provider SDKs vs. LangChain's Unified Tool Interface</h2>
-      <p class="lead">Before even reaching MCP, each LLM vendor (<strong>Groq</strong>, <strong>Google Gemini</strong>, <strong>OpenAI</strong>) forces a different JSON schema structure and response parser in its native SDK. Compare the 3 native SDKs against LangChain's unified abstraction.</p>
+      <p class="lead">Before even reaching MCP, each LLM vendor (<strong>Groq</strong>, <strong>Google Gemini</strong>, <strong>OpenAI</strong>) forces a completely different JSON schema structure and response parser in its native SDK. Compare the 3 native SDKs against LangChain's unified abstraction.</p>
 
       <div class="toolbar">
         <div class="tab-group">
@@ -85,7 +85,7 @@ res = client.models.generate_content(
     config=types.GenerateContentConfig(tools=gemini_tools)
 )
 
-<span class="cmt-warn"># PAIN 2: Gemini-specific path -> res.function_calls[0].args (already a dict)</span>
+<span class="cmt-warn"># PAIN 2: Gemini-specific path -> res.function_calls[0].args (already a dict, not JSON str)</span>
 call = res.function_calls[0]
 print(call.name, call.args)</pre>
       </div>
@@ -100,6 +100,7 @@ print(call.name, call.args)</pre>
 
 client = OpenAI()
 
+<span class="cmt-warn"># PAIN 1: Duplicate schema boilerplate across every provider SDK</span>
 openai_tools = [{
     <span class="str">"type"</span>: <span class="str">"function"</span>,
     <span class="str">"function"</span>: {
@@ -116,6 +117,7 @@ openai_tools = [{
 messages = [{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: <span class="str">"Weather in Tokyo?"</span>}]
 res = client.chat.completions.create(model=<span class="str">"gpt-4o"</span>, messages=messages, tools=openai_tools)
 
+<span class="cmt-warn"># PAIN 2: Returning tool output requires provider-specific role="tool" + tool_call_id dict</span>
 msg = res.choices[0].message
 messages.append(msg)
 messages.append({<span class="str">"role"</span>: <span class="str">"tool"</span>, <span class="str">"tool_call_id"</span>: msg.tool_calls[0].id, <span class="str">"content"</span>: <span class="str">'{"temp_f": 66}'</span>})</pre>

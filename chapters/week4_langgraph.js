@@ -30,7 +30,7 @@ window.COHORT_CHAPTERS.push({
           <ul style="margin: 6px 0 0; padding-left: 18px; color: #cbd5e1; font-size: 0.86rem;">
             <li><strong>Typed Shared State:</strong> <code>MessagesState</code> appends messages automatically via <code>add_messages</code>.</li>
             <li><strong>Prebuilt <code>ToolNode</code>:</strong> Executes multiple parallel tool calls (e.g., Tokyo + Mumbai in one turn) automatically.</li>
-            <li><strong>Checkpointing &amp; HITL:</strong> Pause before risky tools (e.g., payments/emails) and resume from Postgres/Redis.</li>
+            <li><strong>Checkpointing &amp; HITL:</strong> Pause before risky tools (e.g., sending email/payments) and resume from Postgres/Redis.</li>
             <li><strong>MCP Ready:</strong> Pass <code>await mcp_client.get_tools()</code> straight into <code>ToolNode(tools)</code>!</li>
           </ul>
         </div>
